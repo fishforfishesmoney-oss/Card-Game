@@ -1,0 +1,196 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Memory Card Game - No Hints</title>
+<style>
+body { font-family: sans-serif; text-align: center; background: #f0f0f0; overflow-x: hidden; }
+h1 { margin-top: 20px; }
+#game { display: flex; flex-wrap: wrap; justify-content: center; margin-top: 20px; transition: transform 0.5s; }
+.card {
+  width: 100px; height: 150px; background: #3498db; color: white; 
+  display: flex; align-items: center; justify-content: center; 
+  margin: 10px; font-size: 24px; cursor: pointer; border-radius: 10px;
+  user-select: none; perspective: 600px; position: relative;
+  transition: transform 0.5s;
+}
+.card-inner {
+  position: absolute; width: 100%; height: 100%; backface-visibility: hidden;
+  display: flex; align-items: center; justify-content: center; border-radius: 10px;
+}
+.card-front { background: #3498db; }
+.card-back { background: #2ecc71; transform: rotateY(180deg); }
+.card.flipped { transform: rotateY(180deg); }
+#inputSection { margin-top: 20px; }
+#score { margin-top: 10px; font-size: 18px; }
+@keyframes shake {
+  0% { transform: translate(0,0); }
+  25% { transform: translate(5px,0); }
+  50% { transform: translate(-5px,0); }
+  75% { transform: translate(5px,0); }
+  100% { transform: translate(0,0); }
+}
+.shake { animation: shake 0.5s ease-in-out; }
+video { width: 100%; height: 100%; border-radius: 10px; }
+</style>
+</head>
+<body>
+
+<h1>Memory Card Game</h1>
+
+<div id="game"></div>
+
+<div id="inputSection">
+  <input type="number" id="userInput" placeholder="Type the number" />
+  <button id="checkBtn">Check</button>
+  <button id="rerollBtn">Reroll Cards</button>
+</div>
+
+<div id="score">Score: 0</div>
+
+<script>
+const game = document.getElementById('game');
+const userInput = document.getElementById('userInput');
+const checkBtn = document.getElementById('checkBtn');
+const rerollBtn = document.getElementById('rerollBtn');
+const scoreDisplay = document.getElementById('score');
+
+let cards = [];
+let numbers = [];
+let revealedNumber = null;
+let currentCard = null;
+let score = 0;
+
+const trickEffects = [
+  "blurScreen",
+  "hideCards",
+  "invertColors",
+  "flipScreen",
+  "shakeCards",
+  "swapNumbers",
+  "videoDistraction"
+];
+
+function initGame() {
+  cards = [];
+  numbers = [];
+  revealedNumber = null;
+  currentCard = null;
+  userInput.value = '';
+
+  for (let i = 1; i <= 8; i++) numbers.push(i);
+  numbers.push('R'); 
+  numbers.push('T'); 
+  numbers.sort(() => Math.random() - 0.5);
+
+  game.innerHTML = '';
+  numbers.forEach((num) => {
+    const card = document.createElement('div');
+    card.className = 'card';
+    
+    const front = document.createElement('div');
+    front.className = 'card-inner card-front';
+    front.textContent = '?';
+    
+    const back = document.createElement('div');
+    back.className = 'card-inner card-back';
+    back.textContent = num;
+    
+    card.appendChild(front);
+    card.appendChild(back);
+    
+    card.dataset.value = num;
+    card.addEventListener('click', () => revealCard(card));
+    game.appendChild(card);
+    cards.push(card);
+  });
+
+  document.body.style.filter = "none";
+  game.style.transform = "rotate(0deg)";
+}
+
+function revealCard(card) {
+  const val = card.dataset.value;
+  if (currentCard) return;
+  currentCard = card;
+  card.classList.add('flipped');
+
+  if (val === 'R') {
+    setTimeout(initGame, 500);
+    return;
+  }
+  if (val === 'T') {
+    const trick = trickEffects[Math.floor(Math.random() * trickEffects.length)];
+    executeTrick(trick, card);
+    return;
+  }
+
+  revealedNumber = val;
+}
+
+function executeTrick(trick, card) {
+  revealedNumber = Math.floor(Math.random() * 100) + 1;
+
+  switch(trick) {
+    case "blurScreen":
+      game.style.filter = "blur(5px)";
+      setTimeout(() => game.style.filter = "none", 3000);
+      break;
+    case "hideCards":
+      game.style.visibility = "hidden";
+      setTimeout(() => game.style.visibility = "visible", 3000);
+      break;
+    case "invertColors":
+      document.body.style.filter = "invert(1)";
+      setTimeout(() => document.body.style.filter = "invert(0)", 3000);
+      break;
+    case "flipScreen":
+      game.style.transform = "rotate(180deg)";
+      setTimeout(() => game.style.transform = "rotate(0deg)", 3000);
+      break;
+    case "shakeCards":
+      game.classList.add("shake");
+      setTimeout(() => game.classList.remove("shake"), 1000);
+      break;
+    case "swapNumbers":
+      const values = cards.map(c => c.dataset.value);
+      values.sort(() => Math.random() - 0.5);
+      cards.forEach((c,i) => c.dataset.value = values[i]);
+      break;
+    case "videoDistraction":
+      const video = document.createElement('video');
+      video.src = "https://www.w3schools.com/html/mov_bbb.mp4"; // replace with your video
+      video.autoplay = true;
+      video.loop = true;
+      video.muted = true;
+      card.querySelector('.card-back').innerHTML = "";
+      card.querySelector('.card-back').appendChild(video);
+      break;
+  }
+}
+
+checkBtn.addEventListener('click', () => {
+  if (!revealedNumber) return;
+  if (parseInt(userInput.value) === parseInt(revealedNumber)) score += 1;
+  else score = Math.max(0, score - 1);
+  scoreDisplay.textContent = `Score: ${score}`;
+  userInput.value = '';
+  revealedNumber = null;
+
+  if (currentCard) {
+    setTimeout(() => {
+      currentCard.classList.remove('flipped');
+      currentCard.querySelector('.card-back').textContent = currentCard.dataset.value;
+      currentCard = null;
+    }, 1000);
+  }
+});
+
+rerollBtn.addEventListener('click', initGame);
+
+initGame();
+</script>
+
+</body>
+</html>
